@@ -4,7 +4,7 @@ use toml::{Value, map::Map};
 use crate::{
     colors::{set_colors, success},
     commands::download::params::DownloadParams,
-    config::{config_manager::ConfigManager, params::ConfigParams},
+    config::{manager::ConfigManager, params::ConfigParams},
 };
 
 pub struct ParametersManager {

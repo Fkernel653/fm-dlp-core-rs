@@ -2,10 +2,7 @@ use std::path::PathBuf;
 
 use crate::{
     colors::{error, set_colors, success},
-    config::{
-        config_manager::{ConfigDir, ConfigManager},
-        params::ConfigParams,
-    },
+    config::{config_dir::ConfigDir, manager::ConfigManager, params::ConfigParams},
 };
 
 pub struct PathManager {
@@ -15,6 +12,15 @@ pub struct PathManager {
 }
 
 impl PathManager {
+    pub fn new(params: ConfigParams, config_manager: ConfigManager) -> Self {
+        let path_key = String::from("path");
+
+        Self {
+            params,
+            config_manager,
+            path_key,
+        }
+    }
     pub fn set_path(&self, path: String) -> bool {
         set_colors(self.params.color);
         let input_path = PathBuf::from(&path);
