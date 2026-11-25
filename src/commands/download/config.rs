@@ -17,7 +17,8 @@ impl DownloadConfig {
                 Ok(_) => true,
                 Err(e) => {
                     set_colors(self.params.color);
-                    panic!("{}", error(&format!("Failed to save config: {e}")))
+                    eprintln!("{}", error(&format!("Failed to save config: {e}")));
+                    false
                 }
             }
         } else {
