@@ -2,27 +2,26 @@ use std::path::PathBuf;
 
 use crate::{
     colors::{error, set_colors, success},
-    config::{config_dir::ConfigDir, manager::ConfigManager, params::ConfigParams},
+    config::{config_dir::ConfigDir, manager::ConfigManager},
 };
 
 pub struct PathManager {
-    pub params: ConfigParams,
     pub config_manager: ConfigManager,
     pub path_key: String,
 }
 
 impl PathManager {
-    pub fn new(params: ConfigParams, config_manager: ConfigManager) -> Self {
+    pub fn new(config_manager: ConfigManager) -> Self {
         let path_key = String::from("path");
 
         Self {
-            params,
             config_manager,
             path_key,
         }
     }
     pub fn set_path(&self, path: String) -> bool {
-        set_colors(self.params.color);
+        let p = &self.config_manager.params;
+        set_colors(p.color);
         let input_path = PathBuf::from(&path);
 
         if !input_path.is_dir() {
@@ -35,18 +34,20 @@ impl PathManager {
 
                 match self.config_manager.update_config(&map) {
                     Ok(_) => {
-                        if !self.params.quiet {
+                        if !p.quiet {
                             println!("{}", success("Path saved successfully"));
                         }
                         true
                     }
                     Err(e) => {
-                        panic!("{}", error(&format!("Failed to save config: {e}")));
+                        eprintln!("{}", error(&format!("Failed to save config: {e}")));
+                        false
                     }
                 }
             }
             Err(e) => {
-                panic!("{}", error(&format!("Failed to load config: {e}")));
+                eprintln!("{}", error(&format!("Failed to load config: {e}")));
+                false
             }
         }
     }
