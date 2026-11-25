@@ -41,7 +41,8 @@ impl ConfigDir {
             }
             Err(e) => {
                 set_colors(self.color);
-                panic!("{}", error(&format!("{e}")));
+                eprintln!("{}", error(&format!("{e}")));
+                PathBuf::new()
             }
         }
     }
