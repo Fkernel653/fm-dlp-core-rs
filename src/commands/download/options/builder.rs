@@ -2,12 +2,11 @@ use crate::{
     colors::set_colors,
     commands::download::{
         config::DownloadConfig,
-        options::{extras::Extras, opts::Opts, reader::ConfigReader},
+        options::{extras::Extras, media::Media, opts::Opts, reader::ConfigReader},
         params::DownloadParams,
     },
     config::{manager::ConfigManager, params::ConfigParams, path::PathManager},
 };
-use toml::Value;
 
 pub struct OptionsBuilder {
     pub params: DownloadParams,
@@ -19,10 +18,7 @@ impl OptionsBuilder {
         let applied = config.apply_config();
         let reader = ConfigReader::new(applied.clone());
 
-        let color = applied
-            .get("color")
-            .and_then(Value::as_bool)
-            .unwrap_or(params.color);
+        let color = reader.bool_opt("color", params.color);
         set_colors(color);
 
         Self { params, reader }
@@ -79,35 +75,26 @@ impl OptionsBuilder {
             opts.set_opts("color", "never");
         }
 
-        self.assemble(&mut opts);
+        self.assemble_extras(&mut opts);
+        self.assemble_media(&mut opts);
 
         opts
     }
 
-    pub fn assemble(&self, opts: &mut Opts) {
+    pub fn assemble_extras(&self, opts: &mut Opts) {
         let mut extras = Extras::new(opts, &self.reader, &self.params);
         extras.add_cookies();
         extras.add_subtitles();
     }
 
-    pub fn parse_quality(&self) -> String {
-        let q = self.reader.str_or("quality", &self.params.quality);
-        let q = q.trim();
+    pub fn assemble_media(&self, opts: &mut Opts) {
+        let mut media = Media::new(opts, &self.reader, &self.params);
 
-        if q.is_empty() || q == "best" {
-            return "bestvideo".to_string();
+        let only_video = self.reader.bool_opt("reader", self.params.only_video);
+        if only_video {
+            media.build_video_opts();
+        } else {
+            media.build_audio_opts();
         }
-        if q == "worst" {
-            return "worstvideo".to_string();
-        }
-        if q.parse::<i64>().is_ok() {
-            return format!("bestvideo[height<={q}]");
-        }
-        if let Some(stripped) = q.strip_suffix('p')
-            && stripped.parse::<i64>().is_ok()
-        {
-            return format!("bestvideo[height<={stripped}]");
-        }
-        q.to_string()
     }
 }
