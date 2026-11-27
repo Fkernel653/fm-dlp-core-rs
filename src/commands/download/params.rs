@@ -19,7 +19,6 @@ pub struct DownloadParams {
     pub subtitles: bool,
     pub embed_subs: bool,
     pub auto_subs: bool,
-    pub ytdlp_args: Option<HashMap<String, serde_json::Value>>,
 
     #[serde(skip_serializing_if = "Option::is_none")]
     pub subtitle_langs: Option<String>,
@@ -38,4 +37,7 @@ pub struct DownloadParams {
 
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remote: Option<String>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ytdlp_args: Option<HashMap<String, serde_json::Value>>,
 }
