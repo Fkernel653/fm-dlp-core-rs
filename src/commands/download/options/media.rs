@@ -1,0 +1,113 @@
+use crate::{
+    codecs::{AUDIO_CODECS, VIDEO_CONTAINERS, container_audio},
+    commands::download::{
+        options::{opts::Opts, reader::ConfigReader},
+        params::DownloadParams,
+    },
+};
+
+pub struct Media<'a> {
+    opts: &'a mut Opts,
+    reader: &'a ConfigReader,
+    params: &'a DownloadParams,
+}
+
+impl<'a> Media<'a> {
+    pub fn new(opts: &'a mut Opts, reader: &'a ConfigReader, params: &'a DownloadParams) -> Self {
+        Self {
+            opts,
+            reader,
+            params,
+        }
+    }
+
+    fn codec(&self) -> String {
+        self.reader.str_or("codec", &self.params.codec)
+    }
+
+    fn push_pp(&mut self, pp: serde_json::Value) {
+        self.opts
+            .get_or_insert_with("postprocessors", Vec::<serde_json::Value>::new)
+            .push(pp);
+    }
+
+    pub fn parse_quality(&self) -> String {
+        let q = self.reader.str_or("quality", &self.params.quality);
+        let q = q.trim();
+
+        if q.is_empty() || q == "best" {
+            return "bestvideo".to_string();
+        }
+        if q == "worst" {
+            return "worstvideo".to_string();
+        }
+        if q.parse::<i64>().is_ok() {
+            return format!("bestvideo[height<={q}]");
+        }
+        if let Some(stripped) = q.strip_suffix('p')
+            && stripped.parse::<i64>().is_ok()
+        {
+            return format!("bestvideo[height<={stripped}]");
+        }
+        q.to_string()
+    }
+
+    // Video
+
+    pub fn build_video_opts(&mut self) {
+        self.opts.set_opts("format", self.parse_quality());
+
+        let c = self.codec();
+        if VIDEO_CONTAINERS.contains(&c.as_str()) {
+            self.push_pp(serde_json::json!({
+                "key": "FFmpegVideoConvertor",
+                "preferedformat": c,
+            }));
+        }
+    }
+
+    // Audio
+
+    pub fn build_audio_opts(&mut self) {
+        let c = self.codec();
+        if AUDIO_CODECS.contains(&c.as_str()) {
+            self.build_audio_only_opts(&c);
+        } else if VIDEO_CONTAINERS.contains(&c.as_str()) {
+            self.build_video_with_audio_opts(&c);
+        }
+    }
+
+    fn build_audio_only_opts(&mut self, codec: &str) {
+        self.opts.set_opts("format", "bestaudio/best");
+
+        let kbps = self.reader.int_opt("kbps", self.params.kbps as usize);
+        self.push_pp(serde_json::json!({
+            "key": "FFmpegExtractAudio",
+            "preferredcodec": codec,
+            "preferredquality": kbps.to_string(),
+        }));
+
+        let metadata = self.reader.bool_opt("metadata", self.params.metadata);
+        if metadata {
+            self.push_pp(serde_json::json!({ "key": "FFmpegMetadata" }));
+            self.push_pp(serde_json::json!({ "key": "EmbedThumbnail" }));
+
+            self.opts.set_opts("embedmetadata", true);
+            self.opts.set_opts("writethumbnail", true);
+        }
+    }
+
+    fn build_video_with_audio_opts(&mut self, codec: &str) {
+        let audio_ext = container_audio(codec).unwrap_or("m4a");
+
+        self.opts.set_opts(
+            "format",
+            format!("{}+bestaudio[ext={audio_ext}]/best", self.parse_quality()),
+        );
+
+        self.push_pp(serde_json::json!({
+            "key": "FFmpegVideoConvertor",
+            "preferedformat": codec,
+        }));
+    }
+}
