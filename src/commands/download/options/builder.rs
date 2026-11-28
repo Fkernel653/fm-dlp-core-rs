@@ -1,12 +1,13 @@
 use crate::{
-    colors::set_colors,
     commands::download::{
         config::DownloadConfig,
         options::{extras::Extras, media::Media, opts::Opts, reader::ConfigReader},
         params::DownloadParams,
     },
-    config::{manager::ConfigManager, params::ConfigParams, path::PathManager},
+    config::{config_dir::ConfigDir, manager::ConfigManager, path::PathManager},
 };
+
+use std::path::PathBuf;
 
 pub struct OptionsBuilder {
     pub params: DownloadParams,
@@ -16,29 +17,26 @@ pub struct OptionsBuilder {
 impl OptionsBuilder {
     pub fn new(params: DownloadParams, config: DownloadConfig) -> Self {
         let applied = config.apply_config();
-        let reader = ConfigReader::new(applied.clone());
-
-        let color = reader.bool_opt("color", params.color);
-        set_colors(color);
+        let reader = ConfigReader::new(applied);
 
         Self { params, reader }
     }
 
     pub fn build(&self) -> Opts {
         let mut opts = Opts::new();
-        let (r, p) = (&self.reader, &self.params);
+        let (p, r) = (&self.params, &self.reader);
 
         let color = r.bool_opt("color", p.color);
-        let path = PathManager::new(ConfigManager {
-            params: ConfigParams::new(true, color),
-        })
-        .get_path();
 
         let (quiet, jobs, keep) = (
             r.bool_opt("quiet", p.quiet),
             r.int_opt("jobs", p.jobs),
             r.bool_opt("keep", p.keep),
         );
+
+        let config_file = PathBuf::from(ConfigDir::new().path().join("config.toml"));
+        let config_manager = ConfigManager::new(config_file);
+        let path = PathManager::new(config_manager, quiet).get_path();
 
         let outtmpl = path
             .join("%(title)s.%(ext)s")
@@ -77,6 +75,7 @@ impl OptionsBuilder {
 
         self.assemble_extras(&mut opts);
         self.assemble_media(&mut opts);
+        self.merge_user_args(&mut opts);
 
         opts
     }
@@ -90,11 +89,29 @@ impl OptionsBuilder {
     pub fn assemble_media(&self, opts: &mut Opts) {
         let mut media = Media::new(opts, &self.reader, &self.params);
 
-        let only_video = self.reader.bool_opt("reader", self.params.only_video);
+        let only_video = self.reader.bool_opt("only_video", self.params.only_video);
         if only_video {
             media.build_video_opts();
         } else {
             media.build_audio_opts();
+        }
+    }
+
+    pub fn merge_user_args(&self, opts: &mut Opts) {
+        let Some(args) = &self.params.ytdlp_args else {
+            return;
+        };
+        let pps_k = "postprocessors";
+        for (k, v) in args {
+            if k == pps_k {
+                let pps = opts.get_or_insert_with(pps_k, Vec::<serde_json::Value>::new);
+                match v {
+                    serde_json::Value::Array(items) => pps.extend(items.iter().cloned()),
+                    other => pps.push(other.clone()),
+                }
+            } else {
+                opts.set_opts(k, v.clone());
+            }
         }
     }
 }
