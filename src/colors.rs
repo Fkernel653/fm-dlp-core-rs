@@ -2,12 +2,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 const RESET: &str = "\x1b[0m";
 
-const BOLD_WHITE: &str = "\x1b[37m";
-const GRAY: &str = "\x1b[90m";
+//const BOLD_WHITE: &str = "\x1b[37m";
+//const GRAY: &str = "\x1b[90m";
 
 const BOLD_RED: &str = "\x1b[1;31m";
 const BOLD_GREEN: &str = "\x1b[1;32m";
-const BOLD_YELLOW: &str = "\x1b[1;33m";
+//const BOLD_YELLOW: &str = "\x1b[1;33m";
 const BOLD_CYAN: &str = "\x1b[1;36m";
 
 static COLORS_ENABLED: AtomicBool = AtomicBool::new(true);
