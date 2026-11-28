@@ -1,16 +1,14 @@
-use crate::colors::{error, set_colors};
+use crate::colors::error;
 use std::{error::Error, path::PathBuf};
 
 pub struct ConfigDir {
     pub dirname: String,
-    pub color: bool,
 }
 
 impl ConfigDir {
-    pub fn new(color: bool) -> Self {
+    pub fn new() -> Self {
         Self {
             dirname: String::from("fm-dlp"),
-            color,
         }
     }
 
@@ -40,7 +38,6 @@ impl ConfigDir {
                 dir
             }
             Err(e) => {
-                set_colors(self.color);
                 eprintln!("{}", error(&format!("{e}")));
                 PathBuf::new()
             }
