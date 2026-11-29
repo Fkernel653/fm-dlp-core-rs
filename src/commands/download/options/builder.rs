@@ -7,8 +7,10 @@ use crate::{
     config::{config_dir::ConfigDir, manager::ConfigManager, path::PathManager},
 };
 
-use std::path::PathBuf;
-
+/// Builds a yt-dlp options map from `DownloadParams`.
+///
+/// Reads settings from the resolved config (so defaults, config-file overrides,
+/// and CLI values are already merged before `build` is called).
 pub struct OptionsBuilder {
     pub params: DownloadParams,
     pub reader: ConfigReader,
@@ -22,6 +24,7 @@ impl OptionsBuilder {
         Self { params, reader }
     }
 
+    /// Builds a complete yt-dlp options map for the download.
     pub fn build(&self) -> Opts {
         let mut opts = Opts::new();
         let (p, r) = (&self.params, &self.reader);
@@ -34,7 +37,7 @@ impl OptionsBuilder {
             r.bool_opt("keep", p.keep),
         );
 
-        let config_file = PathBuf::from(ConfigDir::new().path().join("config.toml"));
+        let config_file = ConfigDir::new().path().join("config.toml");
         let config_manager = ConfigManager::new(config_file);
         let path = PathManager::new(config_manager, quiet).get_path();
 
@@ -80,12 +83,14 @@ impl OptionsBuilder {
         opts
     }
 
+    /// Adds cookies and subtitles to `opts`.
     pub fn assemble_extras(&self, opts: &mut Opts) {
         let mut extras = Extras::new(opts, &self.reader, &self.params);
         extras.add_cookies();
         extras.add_subtitles();
     }
 
+    /// Adds format and postprocessor options based on media mode.
     pub fn assemble_media(&self, opts: &mut Opts) {
         let mut media = Media::new(opts, &self.reader, &self.params);
 
@@ -97,6 +102,10 @@ impl OptionsBuilder {
         }
     }
 
+    /// Merges user-provided `ytdlp_args` into `opts`.
+    ///
+    /// `postprocessors` are appended to the existing list; all other keys
+    /// overwrite existing values.
     pub fn merge_user_args(&self, opts: &mut Opts) {
         let Some(args) = &self.params.ytdlp_args else {
             return;
