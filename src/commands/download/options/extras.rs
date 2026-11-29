@@ -7,6 +7,7 @@ use crate::{
 };
 use std::path::PathBuf;
 
+/// Adds auxiliary yt-dlp options (cookies, subtitles) to an [`Opts`] map.
 pub struct Extras<'a> {
     opts: &'a mut Opts,
     reader: &'a ConfigReader,
@@ -22,6 +23,10 @@ impl<'a> Extras<'a> {
         }
     }
 
+    /// Adds cookie options if `cookies` is set.
+    ///
+    /// A path pointing to an existing file yields `cookiefile`; otherwise
+    /// the value is treated as a browser name (`cookiesfrombrowser`).
     pub fn add_cookies(&mut self) {
         let Some(c) = self.reader.str_opt("cookies") else {
             return;
@@ -41,6 +46,10 @@ impl<'a> Extras<'a> {
         self.opts.set_opts(key, value);
     }
 
+    /// Adds subtitle options if enabled.
+    ///
+    /// Handles auto-generated subtitles, language selection, and embedding
+    /// (only for video containers).
     pub fn add_subtitles(&mut self) {
         let r = &self.reader;
         let auto = r.bool_opt("auto_subs", self.params.auto_subs);

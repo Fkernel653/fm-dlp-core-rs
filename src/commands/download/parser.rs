@@ -2,6 +2,7 @@ use std::path::Path;
 
 use crate::colors::{error, info};
 
+/// Parses URLs from a string or file.
 pub struct UrlParser {
     pub urls: String,
     pub quiet: bool,
@@ -12,6 +13,10 @@ impl UrlParser {
         Self { urls, quiet }
     }
 
+    /// Parses URLs from a string or file path.
+    ///
+    /// Comma- and whitespace-separated tokens are accepted. If `urls` points
+    /// to a file, each non-empty, non-comment line is parsed.
     pub fn parse(&self) -> Vec<String> {
         if self.urls.is_empty() {
             return Vec::new();
@@ -30,6 +35,7 @@ impl UrlParser {
             .collect()
     }
 
+    /// Reads URLs from a file, skipping empty lines and `#` comments.
     fn parse_url_file(&self, file_path: &Path) -> Vec<String> {
         let content = match std::fs::read_to_string(file_path) {
             Ok(c) => c,

@@ -1,3 +1,9 @@
+//! ANSI color styling for terminal output.
+//!
+//! Colors are globally enabled or disabled via [`set_colors`]. All formatting
+//! helpers ([`success`], [`error`], [`info`], [`styled`]) respect that flag
+//! and return plain text when colors are disabled.
+
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const RESET: &str = "\x1b[0m";

@@ -6,6 +6,10 @@ use crate::{
     },
 };
 
+/// Builds media format and postprocessor options for yt-dlp.
+///
+/// Chooses between video-only, audio-only, and video-with-audio modes based
+/// on the configured codec and container.
 pub struct Media<'a> {
     opts: &'a mut Opts,
     reader: &'a ConfigReader,
@@ -31,6 +35,9 @@ impl<'a> Media<'a> {
             .push(pp);
     }
 
+    /// Parses the quality preset into a yt-dlp format selector.
+    ///
+    /// Accepts `best`, `worst`, `1080`, `1080p`, or a raw format string.
     pub fn parse_quality(&self) -> String {
         let q = self.reader.str_or("quality", &self.params.quality);
         let q = q.trim();
@@ -52,8 +59,7 @@ impl<'a> Media<'a> {
         q.to_string()
     }
 
-    // Video
-
+    /// Builds options for video-only downloads.
     pub fn build_video_opts(&mut self) {
         self.opts.set_opts("format", self.parse_quality());
 
@@ -66,8 +72,7 @@ impl<'a> Media<'a> {
         }
     }
 
-    // Audio
-
+    /// Dispatches to audio-only or video-with-audio options based on codec.
     pub fn build_audio_opts(&mut self) {
         let c = self.codec();
         if AUDIO_CODECS.contains(&c.as_str()) {
@@ -77,6 +82,7 @@ impl<'a> Media<'a> {
         }
     }
 
+    /// Builds options for audio-only extraction.
     fn build_audio_only_opts(&mut self, codec: &str) {
         self.opts.set_opts("format", "bestaudio/best");
 
@@ -97,6 +103,7 @@ impl<'a> Media<'a> {
         }
     }
 
+    /// Builds options for video downloads that keep an audio track.
     fn build_video_with_audio_opts(&mut self, codec: &str) {
         let audio_ext = container_audio(codec).unwrap_or("m4a");
 
