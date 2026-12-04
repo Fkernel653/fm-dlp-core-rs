@@ -2,12 +2,12 @@
 name = "fm-dlp-core-rs"
 version = "0.1.0"
 edition = "2024"
-license = "AGPL-3.0-only"
+license = "AGPL-3.0-or-later"
 repository = "https://codeberg.org/Fkernel653/fm-dlp-core-rs"
 readme = "README.md"
 
 [dependencies]
-home = "0.5.12"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+sysdirs = "0.10.2"
 toml = "1.1.3"
