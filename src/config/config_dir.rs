@@ -1,7 +1,7 @@
 //! Platform-specific configuration directory resolution.
 
 use crate::colors::error;
-use std::{error::Error, path::PathBuf};
+use std::path::PathBuf;
 
 /// Resolves the application's configuration directory per OS conventions.
 pub struct ConfigDir {
@@ -14,45 +14,31 @@ impl ConfigDir {
     }
 
     /// Returns the user's home directory.
-    pub fn home_dir() -> Result<PathBuf, Box<dyn Error>> {
-        home::home_dir().ok_or_else(|| "Failed to find home directory".into())
+    pub fn home_dir() -> PathBuf {
+        sysdirs::home_dir().unwrap_or(PathBuf::from("."))
     }
 
-    /// Returns the base configuration directory for the current OS.
+    /// Returns the basic configuration folder or panic in the absence of this folder for the current OS.
     ///
-    /// - Windows: `%LOCALAPPDATA%` (or `%APPDATA%`)
-    /// - macOS: `~/Library/Application Support`
-    /// - Other: `$XDG_CONFIG_HOME` or `~/.config`
+    /// |Platform | Value                                 | Example                                    |
+    /// | ------- | ------------------------------------- | ------------------------------------------ |
+    /// | Linux   | `$XDG_CONFIG_HOME` or `$HOME`/.config | /home/user/.config                        |
+    /// | macOS   | `$HOME`/Library/Application Support   | /Users/User/Library/Application Support   |
+    /// | Windows | `{FOLDERID_RoamingAppData}`           | C:\Users\User\AppData\Roaming             |
+    /// | iOS     | sandbox/Library/Application Support   | &lt;sandbox&gt;/Library/Application Support |
+    /// | Android | files directory (after init)          | /data/data/com.example/files               |
+    /// | WASM    | `None`                                |                                            |
+    ///
+    /// Docstring is based by sysdirs::config_dir()
     pub fn config_dir(&self) -> PathBuf {
-        match Self::home_dir() {
-            Ok(home) => {
-                use std::env;
-
-                let dir = match env::consts::OS {
-                    "windows" => {
-                        let appdata = env::var("LOCALAPPDATA")
-                            .or_else(|_| env::var("APPDATA"))
-                            .unwrap_or_default();
-                        PathBuf::from(appdata)
-                    }
-                    "macos" => home.join("Library").join("Application Support"),
-
-                    _ => env::var_os("XDG_CONFIG_HOME")
-                        .map(PathBuf::from)
-                        .unwrap_or_else(|| home.join(".config")),
-                };
-
-                dir
-            }
-            Err(e) => {
-                eprintln!("{}", error(&format!("{e}")));
-                PathBuf::new()
-            }
+        match sysdirs::config_dir() {
+            Some(dir) => dir,
+            None => panic!("{}", error("Failed to find config dir")),
         }
     }
 
     /// Returns the full path to the application's config directory.
-    pub fn path(&self) -> PathBuf {
+    pub fn full_path(&self) -> PathBuf {
         self.config_dir().join(self.dirname)
     }
 }
