@@ -1,7 +1,9 @@
 //! Low-level TOML configuration file manager.
 
-use std::{error::Error, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 use toml::{Value, map::Map};
+
+use crate::colors::error;
 
 /// Manage application configuration stored in a TOML file.
 pub struct ConfigManager {
@@ -10,27 +12,59 @@ pub struct ConfigManager {
 
 impl ConfigManager {
     pub fn new(config_file: PathBuf) -> Self {
-        Self { config_file }
+        let c = config_file.display();
+
+        if !config_file.exists() {
+            match fs::File::create(&config_file) {
+                Ok(_) => Self { config_file },
+                Err(e) => {
+                    let e_msg = "Failed to create config file";
+                    panic!("{}", error(&format!("{e_msg} '{c}': {e}")))
+                }
+            }
+        } else {
+            if !config_file.is_file() || config_file.is_empty() {
+                panic!("{}", error("Failed to find config file '{c}'"))
+            }
+            Self { config_file }
+        }
     }
 
     /// Writes `data` to the config file as TOML.
     ///
     /// Returns the serialized TOML string on success.
-    pub fn update_config(&self, data: &Map<String, Value>) -> Result<String, Box<dyn Error>> {
-        let toml_string = toml::to_string(data)?;
-        fs::write(&self.config_file, &toml_string)?;
-        Ok(toml_string)
+    pub fn update_config(&self, data: &Map<String, Value>) -> String {
+        match toml::to_string(data) {
+            Ok(toml_string) => match fs::write(&self.config_file, &toml_string) {
+                Ok(_) => toml_string,
+                Err(e) => {
+                    let c = self.config_file.display();
+                    let e_msg = "Failed to write data to config_file";
+
+                    panic!("{}", error(&format!("{e_msg} '{c}': {e}")));
+                }
+            },
+            Err(e) => panic!(
+                "{}",
+                error(&format!("Failed to serialize data to string: {e}"))
+            ),
+        }
     }
 
     /// Loads and parses the TOML config.
     ///
-    /// Returns an empty map if the file does not exist.
-    pub fn load_config(&self) -> Result<Map<String, Value>, Box<dyn Error>> {
-        let c = &self.config_file;
-        if !c.exists() {
-            return Ok(Map::new());
+    /// Returns with configuration map.
+    pub fn load_config(&self) -> Map<String, Value> {
+        let conf = &self.config_file;
+        let c = conf.display();
+        let e_msg = "Failed to load config";
+
+        match fs::read_to_string(conf) {
+            Ok(content) => match toml::from_str(&content) {
+                Ok(map) => map,
+                Err(e) => panic!("{}", error(&format!("{e_msg} '{c}': {e}"))),
+            },
+            Err(e) => panic!("{}", error(&format!("{e_msg} '{c}': {e}"))),
         }
-        let content = fs::read_to_string(c)?;
-        Ok(toml::from_str(&content)?)
     }
 }

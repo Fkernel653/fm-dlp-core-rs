@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use crate::{
-    colors::{error, success},
+    colors::error,
     config::{config_dir::ConfigDir, manager::ConfigManager},
 };
 
@@ -15,15 +15,13 @@ use crate::{
 pub struct PathManager {
     pub manager: ConfigManager,
     pub path_key: &'static str,
-    pub quiet: bool,
 }
 
 impl PathManager {
-    pub fn new(manager: ConfigManager, quiet: bool) -> Self {
+    pub fn new(manager: ConfigManager) -> Self {
         Self {
             manager,
             path_key: "path",
-            quiet,
         }
     }
 
@@ -38,26 +36,11 @@ impl PathManager {
             panic!("{}", error("Please enter the correct path!"));
         }
 
-        match self.manager.load_config() {
-            Ok(mut map) => {
-                map.insert(self.path_key.to_string(), toml::Value::String(path.clone()));
+        let mut map = self.manager.load_config();
+        map.insert(self.path_key.to_string(), toml::Value::String(path.clone()));
 
-                match self.manager.update_config(&map) {
-                    Ok(_) => {
-                        if !self.quiet {
-                            println!("{}", success("Path saved successfully"));
-                        }
-                        true
-                    }
-                    Err(e) => {
-                        panic!("{}", error(&format!("Failed to save config: {e}")))
-                    }
-                }
-            }
-            Err(e) => {
-                panic!("{}", error(&format!("Failed to load config: {e}")))
-            }
-        }
+        self.manager.update_config(&map);
+        true
     }
 
     /// Retrieves the download path from the configuration file.
@@ -65,14 +48,13 @@ impl PathManager {
     /// Falls back to the user's home directory if the config is missing,
     /// unreadable, or the stored path is absent.
     pub fn get_path(&self) -> PathBuf {
-        let home = ConfigDir::home_dir().unwrap_or_else(|_| PathBuf::from("."));
-
-        match self.manager.load_config() {
-            Ok(map) => match map.get(self.path_key) {
-                Some(toml::Value::String(s)) => PathBuf::from(s),
-                _ => home,
-            },
-            Err(_) => home,
-        }
+        let (home, map) = (ConfigDir::home_dir(), self.manager.load_config());
+        let Some(path_value_option) = map.get(self.path_key) else {
+            return home;
+        };
+        let Some(path_value) = path_value_option.as_str() else {
+            return home;
+        };
+        PathBuf::from(path_value)
     }
 }
