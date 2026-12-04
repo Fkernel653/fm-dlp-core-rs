@@ -37,9 +37,9 @@ impl OptionsBuilder {
             r.bool_opt("keep", p.keep),
         );
 
-        let config_file = ConfigDir::new().path().join("config.toml");
+        let config_file = ConfigDir::new().full_path().join("config.toml");
         let config_manager = ConfigManager::new(config_file);
-        let path = PathManager::new(config_manager, quiet).get_path();
+        let path = PathManager::new(config_manager).get_path();
 
         let outtmpl = path
             .join("%(title)s.%(ext)s")
