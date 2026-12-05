@@ -9,14 +9,14 @@ use toml::{Value, map::Map};
 ///
 /// Handles loading, merging, and persisting download parameters via
 /// `ParametersManager`, honoring the `use_saving` and `save` flags.
-pub struct DownloadConfig {
-    pub params: DownloadParams,
+pub struct DownloadConfig<'a> {
+    pub params: &'a DownloadParams,
     pub parameters_manager: ParametersManager,
 }
 
-impl DownloadConfig {
+impl<'a> DownloadConfig<'a> {
     /// Creates a new config container, resolving the default config file path.
-    pub fn new(params: DownloadParams) -> Self {
+    pub fn new(params: &'a DownloadParams) -> Self {
         let config_file = ConfigDir::new().full_path().join("config.toml");
         let parameters_manager = ParametersManager::new(ConfigManager::new(config_file));
 
@@ -30,14 +30,14 @@ impl DownloadConfig {
     ///
     /// Only executed if `params.save` is true. Returns true on success or
     /// when no save was needed, panics on error.
-    pub fn save_config(&self) -> bool {
-        if self.params.save {
-            let r = self.parameters_manager.set_parameters(&self.params);
+    pub fn save_config(&self) {
+        if self.params.save_config {
             self.parameters_manager.set_parameters(&self.params);
-            println!("{}", success("Parameters has been "));
-            r
+            if !self.params.quiet {
+                println!("{}", success("Parameters has been successful saved"));
+            }
         } else {
-            false
+            return;
         }
     }
 

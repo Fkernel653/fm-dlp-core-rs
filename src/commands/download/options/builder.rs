@@ -11,13 +11,13 @@ use crate::{
 ///
 /// Reads settings from the resolved config (so defaults, config-file overrides,
 /// and CLI values are already merged before `build` is called).
-pub struct OptionsBuilder {
-    pub params: DownloadParams,
+pub struct OptionsBuilder<'a> {
+    pub params: &'a DownloadParams,
     pub reader: ConfigReader,
 }
 
-impl OptionsBuilder {
-    pub fn new(params: DownloadParams, config: DownloadConfig) -> Self {
+impl<'a> OptionsBuilder<'a> {
+    pub fn new(params: &'a DownloadParams, config: &'a DownloadConfig) -> Self {
         let applied = config.apply_config();
         let reader = ConfigReader::new(applied);
 

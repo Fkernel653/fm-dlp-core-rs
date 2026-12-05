@@ -4,12 +4,12 @@ use crate::colors::{error, info};
 
 /// Parses URLs from a string or file.
 pub struct UrlParser {
-    pub urls: String,
+    pub urls: &'static str,
     pub quiet: bool,
 }
 
 impl UrlParser {
-    pub fn new(urls: String, quiet: bool) -> Self {
+    pub fn new(urls: &'static str, quiet: bool) -> Self {
         Self { urls, quiet }
     }
 

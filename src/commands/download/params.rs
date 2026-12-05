@@ -10,15 +10,16 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct DownloadParams {
     /// Target YouTube/YouTube Music URL.
-    pub urls: String,
+    #[serde(skip_serializing)]
+    pub urls: &'static str,
     /// Audio format (mp3, m4a, flac, wav, opus, etc.).
-    pub codec: String,
+    pub codec: &'static str,
     /// Container format (mp4, mkv, webm, etc.).
-    pub container: String,
+    pub container: &'static str,
     /// Audio bitrate in kbps.
     pub kbps: u32,
     /// Video quality preset (e.g., '1080p', '720p', 'best').
-    pub quality: String,
+    pub quality: &'static str,
     /// Number of concurrent download workers.
     pub jobs: usize,
     /// Suppress console output if true.
@@ -27,8 +28,10 @@ pub struct DownloadParams {
     pub keep: bool,
 
     /// Persist configuration for future use if true.
-    pub save: bool,
+    #[serde(skip_serializing)]
+    pub save_config: bool,
     /// Load settings from config file if true.
+    #[serde(skip_serializing)]
     pub use_saving: bool,
 
     /// Enable colored console output if true.
@@ -48,27 +51,27 @@ pub struct DownloadParams {
 
     /// Subtitle language codes (e.g. ["en", "ru"]).
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub subtitle_langs: Vec<String>,
+    pub subtitle_langs: Vec<&'static str>,
 
     /// Output directory path.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub path: Option<String>,
+    pub path: Option<&'static str>,
 
     /// Path to the FFmpeg binary.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub ffmpeg_path: Option<String>,
+    pub ffmpeg_path: Option<&'static str>,
 
     /// Custom path to the TOML config file. If None, the platform-specific default is used.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub config_file: Option<String>,
+    pub config_file: Option<&'static str>,
 
     /// Path to Netscape-format cookies file.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub cookies: Option<String>,
+    pub cookies: Option<&'static str>,
 
     /// Remote destination path for uploads.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub remote: Option<String>,
+    pub remote: Option<&'static str>,
 
     /// Additional raw yt-dlp CLI-style arguments.
     #[serde(skip_serializing_if = "Option::is_none")]
