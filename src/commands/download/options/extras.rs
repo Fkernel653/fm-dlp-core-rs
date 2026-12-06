@@ -1,10 +1,5 @@
-use crate::{
-    codecs::VIDEO_CONTAINERS,
-    commands::download::{
-        options::{opts::Opts, reader::ConfigReader},
-        params::DownloadParams,
-    },
-};
+use super::{opts::Opts, reader::ConfigReader};
+use crate::{codecs::VIDEO_CONTAINERS, commands::download::params::DownloadParams};
 use std::path::PathBuf;
 
 /// Adds auxiliary yt-dlp options (cookies, subtitles) to an [`Opts`] map.
@@ -86,10 +81,8 @@ impl<'a> Extras<'a> {
         }
 
         self.opts.set_opts("embedsubtitles", true);
-
-        let pps = self
-            .opts
-            .get_or_insert_with("postprocessors", Vec::<serde_json::Value>::new);
-        pps.push(serde_json::json!({ "key": "FFmpegEmbedSubtitle" }));
+        self.opts
+            .postprocessors_mut()
+            .push(serde_json::json!({ "key": "FFmpegEmbedSubtitle" }));
     }
 }

@@ -1,10 +1,9 @@
+use super::{extras::Extras, media::Media, opts::Opts, reader::ConfigReader};
 use crate::{
-    commands::download::{
-        config::DownloadConfig,
-        options::{extras::Extras, media::Media, opts::Opts, reader::ConfigReader},
-        params::DownloadParams,
+    commands::download::{config::DownloadConfig, params::DownloadParams},
+    config::{
+        config_dir::ConfigDir, error::ConfigError, manager::ConfigManager, path::PathManager,
     },
-    config::{config_dir::ConfigDir, manager::ConfigManager, path::PathManager},
 };
 
 /// Builds a yt-dlp options map from `DownloadParams`.
@@ -17,28 +16,36 @@ pub struct OptionsBuilder<'a> {
 }
 
 impl<'a> OptionsBuilder<'a> {
-    pub fn new(params: &'a DownloadParams, config: &'a DownloadConfig) -> Self {
-        let applied = config.apply_config();
+    /// Creates a builder.
+    ///
+    /// Returns `Result` because `apply_config` can fail (I/O, TOML parse,
+    /// serialization of `DownloadParams`).
+    pub fn new(
+        params: &'a DownloadParams,
+        config: &'a DownloadConfig,
+    ) -> Result<Self, ConfigError> {
+        let applied = config.apply_config()?;
         let reader = ConfigReader::new(applied);
-
-        Self { params, reader }
+        Ok(Self { params, reader })
     }
 
     /// Builds a complete yt-dlp options map for the download.
-    pub fn build(&self) -> Opts {
+    pub fn build(&self) -> Result<Opts, ConfigError> {
         let mut opts = Opts::new();
-        let (p, r) = (&self.params, &self.reader);
+        let (p, r) = (self.params, &self.reader);
 
         let color = r.bool_opt("color", p.color);
+        let quiet = r.bool_opt("quiet", p.quiet);
+        let jobs = r.int_opt("jobs", p.jobs);
+        let keep = r.bool_opt("keep", p.keep);
 
-        let (quiet, jobs, keep) = (
-            r.bool_opt("quiet", p.quiet),
-            r.int_opt("jobs", p.jobs),
-            r.bool_opt("keep", p.keep),
-        );
+        // `full_path()` is `Option<PathBuf>` — propagate `NoConfigDir`.
+        let config_file = ConfigDir::new()
+            .full_path()
+            .ok_or(ConfigError::NoConfigDir)?
+            .join("config.toml");
 
-        let config_file = ConfigDir::new().full_path().join("config.toml");
-        let config_manager = ConfigManager::new(config_file);
+        let config_manager = ConfigManager::new(config_file)?;
         let path = PathManager::new(config_manager).get_path();
 
         let outtmpl = path
@@ -55,21 +62,21 @@ impl<'a> OptionsBuilder<'a> {
         opts.set_opts("postprocessors", Vec::<serde_json::Value>::new());
         opts.set_opts("keepvideo", keep);
 
-        if let Some(ffmpeg) = r.str_opt("ffmpeg_path")
-            && !ffmpeg.is_empty()
-        {
-            opts.set_opts("ffmpeg_location", ffmpeg);
+        if let Some(ffmpeg) = r.str_opt("ffmpeg_path") {
+            if !ffmpeg.is_empty() {
+                opts.set_opts("ffmpeg_location", ffmpeg);
+            }
         }
 
-        if let Some(remote) = r.str_opt("remote")
-            && !remote.is_empty()
-        {
-            let rem = if remote == "npm" {
-                "ejs:npm";
-            } else {
-                "ejs:github";
-            };
-            opts.set_opts("remote", rem);
+        if let Some(remote) = r.str_opt("remote") {
+            if !remote.is_empty() {
+                let rem = if remote == "npm" {
+                    "ejs:npm"
+                } else {
+                    "ejs:github"
+                };
+                opts.set_opts("remote", rem);
+            }
         }
 
         if !color {
@@ -80,7 +87,7 @@ impl<'a> OptionsBuilder<'a> {
         self.assemble_media(&mut opts);
         self.merge_user_args(&mut opts);
 
-        opts
+        Ok(opts)
     }
 
     /// Adds cookies and subtitles to `opts`.
@@ -113,10 +120,18 @@ impl<'a> OptionsBuilder<'a> {
         let pps_k = "postprocessors";
         for (k, v) in args {
             if k == pps_k {
-                let pps = opts.get_or_insert_with(pps_k, Vec::<serde_json::Value>::new);
-                match v {
-                    serde_json::Value::Array(items) => pps.extend(items.iter().cloned()),
-                    other => pps.push(other.clone()),
+                let pps = opts.get_or_insert_with(pps_k, || serde_json::Value::Array(Vec::new()));
+                match (pps, v) {
+                    (serde_json::Value::Array(items), serde_json::Value::Array(more)) => {
+                        items.extend(more.iter().cloned());
+                    }
+                    (serde_json::Value::Array(items), other) => {
+                        items.push(other.clone());
+                    }
+                    (slot, other) => {
+                        // Existing value wasn't an array — replace with a fresh one.
+                        *slot = serde_json::Value::Array(vec![other.clone()]);
+                    }
                 }
             } else {
                 opts.set_opts(k, v.clone());

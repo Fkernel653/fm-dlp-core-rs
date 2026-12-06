@@ -15,6 +15,7 @@
 //! - `path`: reads/writes the `path` key.
 
 pub mod config_dir;
+pub mod error;
 pub mod manager;
 pub mod parameters;
 pub mod path;

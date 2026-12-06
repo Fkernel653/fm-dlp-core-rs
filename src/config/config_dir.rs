@@ -1,6 +1,5 @@
 //! Platform-specific configuration directory resolution.
 
-use crate::colors::error;
 use std::path::PathBuf;
 
 /// Resolves the application's configuration directory per OS conventions.
@@ -30,15 +29,13 @@ impl ConfigDir {
     /// | WASM    | `None`                                |                                            |
     ///
     /// Docstring is based by sysdirs::config_dir()
-    pub fn config_dir(&self) -> PathBuf {
-        match sysdirs::config_dir() {
-            Some(dir) => dir,
-            None => panic!("{}", error("Failed to find config dir")),
-        }
+    pub fn config_dir(&self) -> Option<PathBuf> {
+        sysdirs::config_dir()
     }
 
     /// Returns the full path to the application's config directory.
-    pub fn full_path(&self) -> PathBuf {
-        self.config_dir().join(self.dirname)
+    pub fn full_path(&self) -> Option<PathBuf> {
+        let dir = self.config_dir()?;
+        Some(dir.join(self.dirname))
     }
 }

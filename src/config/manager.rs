@@ -1,9 +1,8 @@
 //! Low-level TOML configuration file manager.
 
+use super::error::ConfigError;
 use std::{fs, path::PathBuf};
 use toml::{Value, map::Map};
-
-use crate::colors::error;
 
 /// Manage application configuration stored in a TOML file.
 pub struct ConfigManager {
@@ -11,60 +10,50 @@ pub struct ConfigManager {
 }
 
 impl ConfigManager {
-    pub fn new(config_file: PathBuf) -> Self {
-        let c = config_file.display();
+    pub fn new(config_file: PathBuf) -> Result<Self, ConfigError> {
+        let path_str = config_file.display().to_string();
 
         if !config_file.exists() {
-            match fs::File::create(&config_file) {
-                Ok(_) => Self { config_file },
-                Err(e) => {
-                    let e_msg = "Failed to create config file";
-                    panic!("{}", error(&format!("{e_msg} '{c}': {e}")))
-                }
-            }
-        } else {
-            if !config_file.is_file() || config_file.is_empty() {
-                panic!("{}", error("Failed to find config file '{c}'"))
-            }
-            Self { config_file }
+            fs::File::create(&config_file).map_err(|source| ConfigError::CreateFile {
+                path: path_str,
+                source,
+            })?;
+            return Ok(Self { config_file });
         }
+
+        if !config_file.is_file() {
+            return Err(ConfigError::NotAFile { path: path_str });
+        }
+
+        Ok(Self { config_file })
     }
 
     /// Writes `data` to the config file as TOML.
-    ///
-    /// Returns the serialized TOML string on success.
-    pub fn update_config(&self, data: &Map<String, Value>) -> String {
-        match toml::to_string(data) {
-            Ok(toml_string) => match fs::write(&self.config_file, &toml_string) {
-                Ok(_) => toml_string,
-                Err(e) => {
-                    let c = self.config_file.display();
-                    let e_msg = "Failed to write data to config_file";
+    pub fn update_config(&self, data: &Map<String, Value>) -> Result<String, ConfigError> {
+        let toml_string =
+            toml::to_string(data).map_err(|source| ConfigError::SerializeToml { source })?;
 
-                    panic!("{}", error(&format!("{e_msg} '{c}': {e}")));
-                }
-            },
-            Err(e) => panic!(
-                "{}",
-                error(&format!("Failed to serialize data to string: {e}"))
-            ),
-        }
+        fs::write(&self.config_file, &toml_string).map_err(|source| ConfigError::WriteFile {
+            path: self.config_file.display().to_string(),
+            source,
+        })?;
+
+        Ok(toml_string)
     }
 
     /// Loads and parses the TOML config.
-    ///
-    /// Returns with configuration map.
-    pub fn load_config(&self) -> Map<String, Value> {
-        let conf = &self.config_file;
-        let c = conf.display();
-        let e_msg = "Failed to load config";
+    pub fn load_config(&self) -> Result<Map<String, Value>, ConfigError> {
+        let path_str = self.config_file.display().to_string();
 
-        match fs::read_to_string(conf) {
-            Ok(content) => match toml::from_str(&content) {
-                Ok(map) => map,
-                Err(e) => panic!("{}", error(&format!("{e_msg} '{c}': {e}"))),
-            },
-            Err(e) => panic!("{}", error(&format!("{e_msg} '{c}': {e}"))),
-        }
+        let content =
+            fs::read_to_string(&self.config_file).map_err(|source| ConfigError::ReadFile {
+                path: path_str.clone(),
+                source,
+            })?;
+
+        toml::from_str(&content).map_err(|source| ConfigError::ParseToml {
+            path: path_str,
+            source,
+        })
     }
 }

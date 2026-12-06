@@ -1,65 +1,77 @@
+use super::params::DownloadParams;
 use crate::{
     colors::success,
-    commands::download::params::DownloadParams,
-    config::{config_dir::ConfigDir, manager::ConfigManager, parameters::ParametersManager},
+    config::{
+        config_dir::ConfigDir, error::ConfigError, manager::ConfigManager,
+        parameters::ParametersManager,
+    },
 };
 use toml::{Value, map::Map};
 
 /// Configuration container for download settings.
-///
-/// Handles loading, merging, and persisting download parameters via
-/// `ParametersManager`, honoring the `use_saving` and `save` flags.
 pub struct DownloadConfig<'a> {
     pub params: &'a DownloadParams,
     pub parameters_manager: ParametersManager,
 }
 
 impl<'a> DownloadConfig<'a> {
-    /// Creates a new config container, resolving the default config file path.
-    pub fn new(params: &'a DownloadParams) -> Self {
-        let config_file = ConfigDir::new().full_path().join("config.toml");
-        let parameters_manager = ParametersManager::new(ConfigManager::new(config_file));
+    /// Creates a new config container.
+    ///
+    /// Returns `Result<_, ConfigError>` so it composes with `?` in callers
+    /// that already return `Result<_, ConfigError>` (e.g. `Download::new`).
+    pub fn new(params: &'a DownloadParams) -> Result<Self, ConfigError> {
+        let config_file = ConfigDir::new()
+            .full_path()
+            .ok_or(ConfigError::NoConfigDir)?
+            .join("config.toml");
 
-        Self {
+        // `ConfigManager::new` creates the file but not its parent directory.
+        // Ensure the directory exists first, otherwise `File::create` fails
+        // with `NotFound` on a fresh install.
+        if let Some(parent) = config_file.parent() {
+            std::fs::create_dir_all(parent).map_err(|source| ConfigError::CreateFile {
+                path: parent.display().to_string(),
+                source,
+            })?;
+        }
+
+        let parameters_manager = ParametersManager::new(ConfigManager::new(config_file)?);
+
+        Ok(Self {
             params,
             parameters_manager,
-        }
+        })
     }
 
-    /// Saves current download settings to the persistent config file.
-    ///
-    /// Only executed if `params.save` is true. Returns true on success or
-    /// when no save was needed, panics on error.
-    pub fn save_config(&self) {
+    /// Saves current download settings if `save_config` is true.
+    pub fn save_config(&self) -> Result<(), ConfigError> {
         if self.params.save_config {
-            self.parameters_manager.set_parameters(&self.params);
+            self.parameters_manager.set_parameters(self.params)?;
             if !self.params.quiet {
-                println!("{}", success("Parameters has been successful saved"));
+                println!("{}", success("Parameters have been successfully saved"));
             }
-        } else {
-            return;
         }
+        Ok(())
     }
 
-    /// Applies saved configuration settings if requested and returns merged params.
-    ///
-    /// If `use_saving` is true, previously saved parameters are merged with
-    /// current instance values, giving priority to current values. Otherwise,
-    /// current values are returned unchanged.
-    pub fn apply_config(&self) -> Map<String, Value> {
+    /// Applies saved configuration and merges with current params.
+    pub fn apply_config(&self) -> Result<Map<String, Value>, ConfigError> {
         let mut result = Map::new();
 
         if self.params.use_saving {
-            let parameters = self.parameters_manager.get_parameters();
-            if let Ok(Value::Table(table)) = Value::try_from(&parameters) {
+            let parameters = self.parameters_manager.get_parameters()?;
+            if let Value::Table(table) = parameters {
                 result.extend(table);
             }
         }
 
-        if let Ok(Value::Table(current)) = Value::try_from(&self.params) {
+        // Propagate conversion errors instead of silently swallowing them.
+        let current =
+            Value::try_from(self.params).map_err(|source| ConfigError::SerializeToml { source })?;
+        if let Value::Table(current) = current {
             result.extend(current);
         }
 
-        result
+        Ok(result)
     }
 }

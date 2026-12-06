@@ -1,9 +1,7 @@
+use super::{opts::Opts, reader::ConfigReader};
 use crate::{
     codecs::{AUDIO_CODECS, VIDEO_CONTAINERS, container_audio},
-    commands::download::{
-        options::{opts::Opts, reader::ConfigReader},
-        params::DownloadParams,
-    },
+    commands::download::params::DownloadParams,
 };
 
 /// Builds media format and postprocessor options for yt-dlp.
@@ -30,9 +28,7 @@ impl<'a> Media<'a> {
     }
 
     fn push_pp(&mut self, pp: serde_json::Value) {
-        self.opts
-            .get_or_insert_with("postprocessors", Vec::<serde_json::Value>::new)
-            .push(pp);
+        self.opts.postprocessors_mut().push(pp);
     }
 
     /// Parses the quality preset into a yt-dlp format selector.
@@ -51,10 +47,10 @@ impl<'a> Media<'a> {
         if q.parse::<i64>().is_ok() {
             return format!("bestvideo[height<={q}]");
         }
-        if let Some(stripped) = q.strip_suffix('p')
-            && stripped.parse::<i64>().is_ok()
-        {
-            return format!("bestvideo[height<={stripped}]");
+        if let Some(stripped) = q.strip_suffix('p') {
+            if stripped.parse::<i64>().is_ok() {
+                return format!("bestvideo[height<={stripped}]");
+            }
         }
         q.to_string()
     }
