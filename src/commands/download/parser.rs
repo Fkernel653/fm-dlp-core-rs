@@ -40,7 +40,8 @@ impl UrlParser {
         let content = match std::fs::read_to_string(file_path) {
             Ok(c) => c,
             Err(e) => {
-                panic!("{}", error(&format!("Failed to read URL file: {e}")));
+                eprintln!("{}", error(&format!("Failed to read URL file: {e}")));
+                return Vec::new();
             }
         };
 

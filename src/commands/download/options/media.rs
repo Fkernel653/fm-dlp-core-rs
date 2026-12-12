@@ -24,7 +24,10 @@ impl<'a> Media<'a> {
     }
 
     fn codec(&self) -> String {
-        self.reader.str_or("codec", &self.params.codec)
+        match self.params.codec {
+            Some(codec) => self.reader.str_or("codec", codec),
+            None => return String::new(),
+        }
     }
 
     fn push_pp(&mut self, pp: serde_json::Value) {
@@ -35,24 +38,29 @@ impl<'a> Media<'a> {
     ///
     /// Accepts `best`, `worst`, `1080`, `1080p`, or a raw format string.
     pub fn parse_quality(&self) -> String {
-        let q = self.reader.str_or("quality", &self.params.quality);
-        let q = q.trim();
+        match self.params.quality {
+            Some(quality) => {
+                let q = self.reader.str_or("quality", quality);
+                let q = q.trim();
 
-        if q.is_empty() || q == "best" {
-            return "bestvideo".to_string();
-        }
-        if q == "worst" {
-            return "worstvideo".to_string();
-        }
-        if q.parse::<i64>().is_ok() {
-            return format!("bestvideo[height<={q}]");
-        }
-        if let Some(stripped) = q.strip_suffix('p') {
-            if stripped.parse::<i64>().is_ok() {
-                return format!("bestvideo[height<={stripped}]");
+                if q.is_empty() || q == "best" {
+                    return "bestvideo".to_string();
+                }
+                if q == "worst" {
+                    return "worstvideo".to_string();
+                }
+                if q.parse::<i64>().is_ok() {
+                    return format!("bestvideo[height<={q}]");
+                }
+                if let Some(stripped) = q.strip_suffix('p') {
+                    if stripped.parse::<i64>().is_ok() {
+                        return format!("bestvideo[height<={stripped}]");
+                    }
+                }
+                q.to_string()
             }
+            None => return String::new(),
         }
-        q.to_string()
     }
 
     /// Builds options for video-only downloads.

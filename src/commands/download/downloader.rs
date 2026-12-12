@@ -42,6 +42,11 @@ impl<'a> Download<'a> {
         let quiet = self.reader.bool_opt("quiet", self.params.quiet);
         let urls = UrlParser::new(self.params.urls, quiet).parse();
 
+        if urls.is_empty() {
+            eprintln!("{}", error("No URLs provided"));
+            return;
+        }
+
         // Build options once — they are immutable for the whole run.
         let opts = match OptionsBuilder::new(self.params, &self.config) {
             Ok(builder) => match builder.build() {
@@ -77,7 +82,7 @@ impl<'a> Download<'a> {
                     match joined {
                         Ok(Ok(())) => Some(()),
                         Ok(Err(e)) => {
-                            eprintln!("yt-dlp error: {e}");
+                            eprintln!("{e}");
                             None
                         }
                         Err(e) => {
@@ -92,16 +97,6 @@ impl<'a> Download<'a> {
         while let Some(result) = tasks.next().await {
             let _ = result;
         }
-    }
-
-    /// Synchronous single-URL download (kept for API compatibility).
-    pub fn sync_download(
-        &self,
-        url: String,
-    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let opts = OptionsBuilder::new(self.params, &self.config)?.build()?;
-        download_blocking(opts, url)?;
-        Ok(())
     }
 }
 

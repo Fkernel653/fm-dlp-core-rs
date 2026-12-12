@@ -74,15 +74,19 @@ impl<'a> Extras<'a> {
         if !embed {
             return;
         }
+        match self.params.codec {
+            Some(codec) => {
+                let codec = r.str_or("codec", codec);
+                if !VIDEO_CONTAINERS.iter().any(|c| codec.contains(c)) {
+                    return;
+                }
 
-        let codec = r.str_or("codec", &self.params.codec);
-        if !VIDEO_CONTAINERS.iter().any(|c| codec.contains(c)) {
-            return;
+                self.opts.set_opts("embedsubtitles", true);
+                self.opts
+                    .postprocessors_mut()
+                    .push(serde_json::json!({ "key": "FFmpegEmbedSubtitle" }));
+            }
+            None => return,
         }
-
-        self.opts.set_opts("embedsubtitles", true);
-        self.opts
-            .postprocessors_mut()
-            .push(serde_json::json!({ "key": "FFmpegEmbedSubtitle" }));
     }
 }

@@ -12,16 +12,22 @@ pub struct DownloadParams {
     /// Target YouTube/YouTube Music URL.
     #[serde(skip_serializing)]
     pub urls: &'static str,
+    // Number of concurrent download workers.
+    pub jobs: usize,
+
     /// Audio format (mp3, m4a, flac, wav, opus, etc.).
-    pub codec: &'static str,
-    /// Container format (mp4, mkv, webm, etc.).
-    pub container: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub codec: Option<&'static str>,
     /// Audio bitrate in kbps.
     pub kbps: u32,
+
+    /// Container format (mp4, mkv, webm, etc.).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub container: Option<&'static str>,
     /// Video quality preset (e.g., '1080p', '720p', 'best').
-    pub quality: &'static str,
-    /// Number of concurrent download workers.
-    pub jobs: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quality: Option<&'static str>,
+
     /// Suppress console output if true.
     pub quiet: bool,
     /// Keep intermediate files after download if true.
