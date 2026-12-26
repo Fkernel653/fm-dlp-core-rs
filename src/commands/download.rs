@@ -1,4 +1,4 @@
-//! Downloader module for extracting audio and video from YouTube/YouTube Music.
+//! Downloader module for extracting audio and video from 1000+ sites.
 //!
 //! This module provides the core download functionality with support for:
 //! - Audio extraction in various formats (mp3, m4a, flac, wav, opus, etc.)
@@ -16,7 +16,7 @@
 //! - `UrlParser`: Parses single URLs or bulk imports from text files.
 
 pub mod config;
-pub mod downloader;
+pub mod executor;
 pub mod options;
 pub mod params;
 pub mod parser;

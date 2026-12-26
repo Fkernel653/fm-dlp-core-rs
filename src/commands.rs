@@ -6,9 +6,10 @@
 //! - Configuration management for download preferences
 //!
 //! Modules:
-//! - `download`: Core download functionality with concurrent downloads
-//!   and format conversion.
+//! - `config`: Configuration management for fm-dlp using persistent TOML storage.
+//! - `download`: Downloader module for extracting audio and video from 1000+ sites.
 //! - `search`: Search across YouTube and YouTube Music with formatted results.
 
+pub mod config;
 pub mod download;
 pub mod search;

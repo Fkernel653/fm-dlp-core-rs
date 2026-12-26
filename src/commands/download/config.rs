@@ -1,7 +1,7 @@
 use super::params::DownloadParams;
 use crate::{
     colors::success,
-    config::{
+    commands::config::{
         config_dir::ConfigDir, error::ConfigError, manager::ConfigManager,
         parameters::ParametersManager,
     },

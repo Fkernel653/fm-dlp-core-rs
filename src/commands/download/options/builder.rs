@@ -1,9 +1,9 @@
 use super::{extras::Extras, media::Media, opts::Opts, reader::ConfigReader};
 use crate::{
-    commands::download::{config::DownloadConfig, params::DownloadParams},
-    config::{
+    commands::config::{
         config_dir::ConfigDir, error::ConfigError, manager::ConfigManager, path::PathManager,
     },
+    commands::download::{config::DownloadConfig, params::DownloadParams},
 };
 
 /// Builds a yt-dlp options map from `DownloadParams`.
