@@ -1,9 +1,6 @@
 name: Sync Tag to Codeberg
 
-on:
-  push:
-    tags:
-      - "*"
+on: push
 
 jobs:
   sync-tag:
