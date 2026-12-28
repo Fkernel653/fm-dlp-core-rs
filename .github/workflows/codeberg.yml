@@ -17,11 +17,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          TAG_NAME="${GITHUB_REF#refs/tags/}"
-
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
 
-          git remote add codeberg "https://Fkernel653:${CODEBERG_TOKEN}@codeberg.org/Fkernel653/fm-dlp-core-rs.git"
-
-          git push codeberg "refs/tags/${TAG_NAME}"
+          git push "https://Fkernel653:${CODEBERG_TOKEN}@codeberg.org/Fkernel653/fm-dlp-core-rs.git"
